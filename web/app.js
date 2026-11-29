@@ -128,7 +128,7 @@ async function main() {
     map.addLayer({ id: "zone", type: "line", source: "zone", paint: { "line-color": ["get", "col"], "line-width": 2.2 } });
     map.addLayer({ id: "links", type: "line", source: "links", paint: { "line-color": "#7048e8", "line-width": 1.5, "line-dasharray": [2, 2] } });
     map.addLayer({ id: "line", type: "line", source: "line", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#1f6f5c", "line-width": 4 } });
-    // 柱: 下（灰）＝家族の送迎でまかなっている通院、上（橙）＝送る人を失って表に出た通院
+    // 柱: 下（灰）＝家族の送迎でまかなっている通院、上（橙）＝送る人が足りず表に出る通院
     map.addLayer({ id: "col-hidden", type: "fill-extrusion", source: "cols", paint: { "fill-extrusion-color": HIDDEN_COL, "fill-extrusion-base": 0, "fill-extrusion-height": ["get", "h0"], "fill-extrusion-opacity": 0.9 } });
     map.addLayer({ id: "col-shown", type: "fill-extrusion", source: "cols", filter: [">", ["-", ["get", "h1"], ["get", "h0"]], 1], paint: { "fill-extrusion-color": SHOWN_COL, "fill-extrusion-base": ["get", "h0"], "fill-extrusion-height": ["get", "h1"], "fill-extrusion-opacity": 0.95 } });
     map.addLayer({ id: "stops", type: "circle", source: "stops", paint: { "circle-radius": 6, "circle-color": "#fff", "circle-stroke-color": "#1f6f5c", "circle-stroke-width": 3 } });
@@ -197,7 +197,7 @@ function render() {
     + `<div><i style="background:${BLANK_COL};opacity:.6"></i>交通空白（人が住んでいて、行って帰れない所）</div>`
     + `<div><i style="background:#868e96;opacity:.5"></i>対象外（${st.town}の外）<br><span class="sub">町の中の白い所は、人が住んでいない所</span></div>`
     + `<div><i style="background:${HIDDEN_COL}"></i>柱の高さ: 家族の送迎でまかなっている通院</div>`
-    + `<div><i style="background:${SHOWN_COL}"></i>柱の上: 送る人を失って表に出た通院（${y}年）</div>`
+    + `<div><i style="background:${SHOWN_COL}"></i>柱の上: 送る人が足りず表に出る通院（${y}年）</div>`
     + (st.step >= 2 ? `<div class="sub">②③では、案で運ぶ場所の柱だけを出しています</div>` : "");
 
   $("#v1").hidden = st.step !== 1 || !!st.cell; $("#v2").hidden = st.step !== 2 || !!st.cell; $("#v3").hidden = st.step !== 3 || !!st.cell; $("#cell").hidden = !st.cell;
@@ -209,17 +209,17 @@ function render() {
 
 function view1(ms) {
   const y = st.y1, U = unserved(ms);
-  $("#y1-label").textContent = `${y}年${y === 2025 ? "（基準）" : ""}`;
+  $("#y1-label").textContent = `${y}年${y === 2025 ? "（今）" : ""}`;
   const esc = sum(ms, "esc", y), lost = sum(ms, "lost", y), lostU = sum(U, "lost", y);
   const r = (yy) => sum(ms, "c", yy) / sum(ms, "a80", yy);
-  const escU = sum(U, "esc", y);
-  $("#h1").innerHTML = y === 2025
-    ? `${st.town}では、65歳以上の通院のうち<b>1日${fmt(esc)}回</b>を家族の車の送迎がまかなっていて、公共交通の需要としては見えていません（柱の高さ）。うち<b>${fmt(escU)}回</b>は、交通空白（赤い所）からです。年を進めると、送る人を失って表に出る分（柱の上の橙）が伸びます。`
-    : `${st.town}では、${y}年までに、家族の送迎でまかなっていた通院のうち<b>1日${fmt(lost)}回</b>が、送る人を失って表に出る見込みです（柱の上の橙）。うち<b>${fmt(lostU)}回</b>は、交通空白（赤い所）から出ます。`;
+  $("#h1").innerHTML = `${st.town}では、65歳以上の通院のうち1日${fmt(esc)}回を、家族の車の送迎が担っています（柱の高さ）。`
+    + (y === 2025
+      ? `今でも、送る人が足りず、そのうち<b>1日${fmt(lost)}回</b>は送迎だけでは支えきれません（柱の上の橙）。うち<b>${fmt(lostU)}回</b>は交通空白（赤い所）からです。年を進めると、橙が伸びます。`
+      : `${y}年には、送る人が足りず、そのうち<b>1日${fmt(lost)}回</b>が送迎だけでは支えきれなくなる見込みです（柱の上の橙。今は${fmt(sum(ms, "lost", 2025))}回）。うち<b>${fmt(lostU)}回</b>は交通空白（赤い所）からです。`);
   $("#s1").innerHTML = [
     stat(`家族の送迎でまかなう通院`, `${fmt(esc)}<small>回/日</small>`),
-    stat(`表に出る通院（${y}年）`, `${fmt(lost)}<small>回/日</small>`, y > 2025),
-    stat("うち交通空白から", `${fmt(lostU)}<small>回/日</small>`, y > 2025),
+    stat(`表に出る通院（${y}年）`, `${fmt(lost)}<small>回/日</small>`, true),
+    stat("うち交通空白から", `${fmt(lostU)}<small>回/日</small>`, true),
   ].join("");
 }
 
@@ -241,10 +241,10 @@ function view3(p) {
   if (!p) return;
   const y = st.y3, e = effect(p, y), e40 = effect(p, 2040);
   $("#p3-name").innerHTML = `<span class="pid" style="background:${PLAN_COL[p.id]}">${p.id}</span><b>${p.type}</b> ${p.title}`;
-  $("#y3-label").textContent = `${y}年${y === 2025 ? "（導入した年）" : ""}`;
+  $("#y3-label").textContent = `${y}年${y === 2025 ? "（導入した年・今）" : ""}`;
   $("#h3").innerHTML = e.trips < 0.05
-    ? `導入した${y}年は、通院の多くをまだ家族の送迎がまかなっていて、この案に乗る需要はほとんど表に出ていません。年を進めると、送る人を失った通院が乗り始め、2040年には<b>1日${fmt(e40.trips, 1)}回</b>（通院する人 約${fmt(e40.people)}人）になる見込みです。`
-    : `${y}年には、送る人を失った通院のうち<b>1日${fmt(e.trips, 1)}回</b>（通院する人 約${fmt(e.people)}人）を運べます。`
+    ? `${y}年は、この案の区域ではまだ送る人がそろっていて、乗る需要はほとんど表に出ていません。年を進めると、送る人が足りない通院が乗り始め、2040年には<b>1日${fmt(e40.trips, 1)}回</b>（通院する人 約${fmt(e40.people)}人）になる見込みです。`
+    : `${y}年には、送る人が足りない通院のうち<b>1日${fmt(e.trips, 1)}回</b>（通院する人 約${fmt(e.people)}人）を運べます。`
     + (y < 2040 ? ` 2040年には1日${fmt(e40.trips, 1)}回に増える見込みです。初めの年の利用が少なくても、年を追って乗る人が増えます。` : "")
     + ` 導入しなければ、この通院は行き場を失い、タクシーに頼るか、通院を控えることになります。`;
   $("#s3").innerHTML = [
@@ -268,7 +268,7 @@ function cellView() {
     + (m.via ? `<br>バスで行って帰れる総合病院: ${m.via}` : "")
     + (m.stopM != null ? `<br>いちばん近い時刻表つきのバス停まで ${fmt(m.stopM)}m` : "")
     + (st.step >= 2 && p ? `<br>${inPlan ? `案${p.id}で運ぶ場所です` : `案${p.id}では運びません`}` : "")
-    + `<div class="stats">${stat("家族の送迎でまかなう通院", `${fmt(val(m, "esc", y), 1)}<small>回/日</small>`)}${stat("80歳以上", `${fmt(m.y["2025"].a80)}→${fmt(val(m, "a80", y))}<small>人</small>`)}${stat("送る世代（50〜69歳）", `${fmt(m.y["2025"].c)}→${fmt(val(m, "c", y))}<small>人</small>`)}${stat(`表に出る需要（${y}年）`, `${fmt(val(m, "lost", y), 1)}<small>回/日</small>`, y > 2025)}</div>`;
+    + `<div class="stats">${stat("家族の送迎でまかなう通院", `${fmt(val(m, "esc", y), 1)}<small>回/日</small>`)}${stat("80歳以上", `${fmt(m.y["2025"].a80)}→${fmt(val(m, "a80", y))}<small>人</small>`)}${stat("送る世代（50〜69歳）", `${fmt(m.y["2025"].c)}→${fmt(val(m, "c", y))}<small>人</small>`)}${stat(`表に出る需要（${y}年）`, `${fmt(val(m, "lost", y), 1)}<small>回/日</small>`, true)}</div>`;
 }
 
 main();
