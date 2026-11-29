@@ -6,7 +6,7 @@ const COL = {
   "バスで行けるが帰れない": "#f9a825", "近くのバスでは病院へ行けない": "#ef6c00",
   "時刻表データの無いバス停だけ": "#8e24aa", "歩ける範囲にバス停が無い": "#c62828",
 };
-const OK = new Set(["歩いて行ける", "バスで行って帰れる", "デマンドで行ける"]);
+const OK = new Set(["歩いて行ける", "バスで行って帰れる", "デマンドで行ける", "鉄道で行って帰れる"]);
 const reach = (m) => OK.has(m.h);
 const BLANK_COL = "#ff6b6b", REACH_COL = "#4dabf7", HIDDEN_COL = "#adb5bd", SHOWN_COL = "#f76707", PITCH = 50, COL_MAX_M = 5500;
 // 柱の底面（マスの中央 60%）
@@ -14,12 +14,21 @@ function pillar(id) {
   const r = ring(id), [x0, y0] = r[0], [x1, y1] = r[2], fx = (x1 - x0) * 0.2, fy = (y1 - y0) * 0.2;
   return [[x0 + fx, y0 + fy], [x1 - fx, y0 + fy], [x1 - fx, y1 - fy], [x0 + fx, y1 - fy], [x0 + fx, y0 + fy]];
 }
-const HOSP = [["利根中央病院", 36.625557, 139.051462], ["国立沼田病院", 36.645913, 139.061109]];
-const TOWNS = ["沼田市", "みなかみ町", "片品村", "川場村", "昭和村"];
+// 地域: 町と、行き先にした総合病院（名前・緯度・経度・札の向き）
+const AREAS = {
+  "利根沼田": { towns: ["沼田市", "みなかみ町", "片品村", "川場村", "昭和村"], hosp: [["利根中央病院", 36.625557, 139.051462, "top"], ["国立沼田病院", 36.645913, 139.061109, "bottom"]] },
+  "富岡": { towns: ["富岡市", "甘楽町", "下仁田町", "南牧村"], hosp: [["公立富岡総合病院", 36.263498, 138.903897, "bottom"], ["公立七日市病院", 36.258826, 138.884053, "top"]] },
+};
+// 町の中のどこからでも総合病院の前まで行ける、今あるデマンド
+const DEMAND = { "昭和村": "ベジバス", "富岡市": "愛タク" };
+const areaOf = (t) => Object.keys(AREAS).find((a) => AREAS[a].towns.includes(t));
+const hospOf = () => AREAS[areaOf(st.town)].hosp;
 // 置いた数字（このサービスについて に同じ）
 const DAYS = 245, PER_PERSON = 0.1, DETOUR = 1.3, KMH = 30;
 const PLAN_COL = { A: "#1f6f5c", B: "#1971c2", C: "#7048e8", D: "#00897b" };
 const st = { town: "片品村", step: 1, y1: 2025, y3: 2025, plan: null, cell: null };
+// ?town=甘楽町 のように町を指定して開ける
+{ const t = new URLSearchParams(location.search).get("town"); if (t && Object.values(AREAS).some((v) => v.towns.includes(t))) st.town = t; }
 let MESH = [], PLANS = [], BOUNDS = null, map;
 
 // ---- 幾何 ----
@@ -47,15 +56,15 @@ function val(m, k, year) {
 const sum = (ms, k, y) => ms.reduce((s, m) => s + val(m, k, y), 0);
 const townMesh = () => MESH.filter((m) => m.town === st.town);
 const unserved = (ms) => ms.filter((m) => !OK.has(m.h) && m.y["2040"].lost > 0.05);
-const nearHosp = (p) => HOSP.map(([n, la, lo]) => ({ n, p: [lo, la], d: km(p, [lo, la]) })).sort((a, b) => a.d - b.d)[0];
+const nearHosp = (p) => hospOf().map(([n, la, lo]) => ({ n, p: [lo, la], d: km(p, [lo, la]) })).sort((a, b) => a.d - b.d)[0];
 
 // ---- 導入例を自動で作る ----
 function makePlans() {
   const ms = townMesh(), U = unserved(ms);
   if (!U.length) {
-    const L = ms.filter((m) => m.y["2040"].lost > 0.05);
-    return [{ id: "D", type: "既存のデマンド", title: "今あるデマンド（ベジバス）で運ぶ", cover: L, veh: 2, fare: 300, cost: 462,
-      desc: "村の中はどこからでも、ベジバスで2つの総合病院へ行けます。表に出る需要は、ベジバスの利用として出てくる見込みです。", geo: { zone: L } }];
+    const L = ms.filter((m) => m.y["2040"].lost > 0.05), dn = DEMAND[st.town] || "デマンド";
+    return [{ id: "D", type: "既存のデマンド", title: `今あるデマンド（${dn}）で運ぶ`, cover: L, veh: Math.max(2, Math.ceil(sum(L, "lost", 2040) * 2 / 30)), fare: 300, cost: 462,
+      desc: `${st.town}の中はどこからでも、${dn}で2つの総合病院へ行けます。表に出る需要は、${dn}の利用として出てくる見込みです。`, geo: { zone: L } }];
   }
   const plans = [];
   // A 定時のコミバス: 需要のいちばん大きい場所の周り 4km から、需要の大きい順に最大 7 か所を停留所にする
@@ -76,13 +85,15 @@ function makePlans() {
   plans.push({ id: "B", type: "デマンド", title: `行けない場所${U.length}マスを区域にして総合病院へ`, cover: U, veh: Math.max(1, Math.ceil(ridesB / 30)), fare: 300, cost: 462,
     desc: "予約に応じて、区域の中から2つの総合病院まで運びます。", geo: { zone: U } });
   // C 乗り継ぎ: 病院へ行けるバス停まで（5km 以内）
-  const served = ms.filter((m) => m.h === "バスで行って帰れる");
+  const served = ms.filter((m) => m.h === "バスで行って帰れる" || m.h === "鉄道で行って帰れる");
   const pairs = U.map((m) => { const s = [...served].sort((a, b) => km(pt(m), pt(a)) - km(pt(m), pt(b)))[0]; return s && km(pt(m), pt(s)) <= 5 ? [m, s] : null; }).filter(Boolean);
   if (pairs.length) {
     const avg = pairs.reduce((s, [m, x]) => s + km(pt(m), pt(x)), 0) / pairs.length * DETOUR;
     const ridesC = sum(pairs.map((p) => p[0]), "lost", 2040) * 2;
-    plans.push({ id: "C", type: "乗り継ぎ", title: `${pairs.length}マスから、病院へ行けるバス停まで`, cover: pairs.map((p) => p[0]), veh: Math.max(1, Math.ceil(ridesC / 40)), fare: 200, cost: 462,
-      desc: `予約に応じて、近くの病院へ行けるバス停まで運び、そこから今あるバスに乗り継ぎます（平均 約${fmt(avg, 1)}km）。バスの運賃は含めていません。`, geo: { zone: pairs.map((p) => p[0]), links: pairs.map(([m, s]) => [pt(m), pt(s)]) } });
+    const rail = pairs.some(([, x]) => x.h === "鉄道で行って帰れる"), bus = pairs.some(([, x]) => x.h === "バスで行って帰れる");
+    const to = rail && bus ? "バス停や駅" : rail ? "駅" : "バス停", ride = rail && bus ? "バスや鉄道" : rail ? "鉄道" : "バス";
+    plans.push({ id: "C", type: "乗り継ぎ", title: `${pairs.length}マスから、病院へ行ける${to}まで`, cover: pairs.map((p) => p[0]), veh: Math.max(1, Math.ceil(ridesC / 40)), fare: 200, cost: 462,
+      desc: `予約に応じて、近くの病院へ行ける${to}まで運び、そこから今ある${ride}に乗り継ぎます（平均 約${fmt(avg, 1)}km）。${ride}の運賃は含めていません。`, geo: { zone: pairs.map((p) => p[0]), links: pairs.map(([m, s]) => [pt(m), pt(s)]) } });
   }
   return plans;
 }
@@ -95,7 +106,7 @@ function effect(p, y) {
 // ---- 地図 ----
 async function main() {
   [MESH, BOUNDS] = await Promise.all([fetch("data/meshes.json").then((r) => r.json()), fetch("data/bounds.geojson").then((r) => r.json())]);
-  $("#town").innerHTML = TOWNS.map((t) => `<option ${t === st.town ? "selected" : ""}>${t}</option>`).join("");
+  $("#town").innerHTML = Object.entries(AREAS).map(([a, v]) => `<optgroup label="${a}">${v.towns.map((t) => `<option ${t === st.town ? "selected" : ""}>${t}</option>`).join("")}</optgroup>`).join("");
   $("#town").addEventListener("change", (e) => { st.town = e.target.value; st.plan = null; st.cell = null; PLANS = makePlans(); go(1); fit(); });
   $("#steps").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.disabled) go(+b.dataset.s); });
   $("#to2").addEventListener("click", () => go(2));
@@ -133,9 +144,9 @@ async function main() {
     map.addLayer({ id: "col-shown", type: "fill-extrusion", source: "cols", filter: [">", ["-", ["get", "h1"], ["get", "h0"]], 1], paint: { "fill-extrusion-color": SHOWN_COL, "fill-extrusion-base": ["get", "h0"], "fill-extrusion-height": ["get", "h1"], "fill-extrusion-opacity": 0.95 } });
     map.addLayer({ id: "stops", type: "circle", source: "stops", paint: { "circle-radius": 6, "circle-color": "#fff", "circle-stroke-color": "#1f6f5c", "circle-stroke-width": 3 } });
     map.addLayer({ id: "sel", type: "line", source: "sel", paint: { "line-color": "#111", "line-width": 3 } });
-    for (const [n, la, lo] of HOSP) {
+    for (const [n, la, lo, an] of Object.values(AREAS).flatMap((a) => a.hosp)) {
       const el = document.createElement("div"); el.className = "hosp"; el.textContent = n;
-      new maplibregl.Marker({ element: el, anchor: n === "利根中央病院" ? "top" : "bottom", offset: [0, n === "利根中央病院" ? 6 : -6] }).setLngLat([lo, la]).addTo(map);
+      new maplibregl.Marker({ element: el, anchor: an, offset: [0, an === "top" ? 6 : -6] }).setLngLat([lo, la]).addTo(map);
     }
     map.on("click", "mesh-fill", (e) => { st.cell = e.features[0].properties.id; render(); });
     map.on("mouseenter", "mesh-fill", () => (map.getCanvas().style.cursor = "pointer"));
@@ -148,7 +159,7 @@ function fit() {
   let a = 90, b = -90, c = 180, d = -180;
   for (const m of townMesh()) for (const [lo, la] of ring(m.id)) { a = Math.min(a, la); b = Math.max(b, la); c = Math.min(c, lo); d = Math.max(d, lo); }
   // ①は町だけに寄せる。②③は案が病院まで行くので、病院も入れる
-  if (st.step >= 2) for (const [, la, lo] of HOSP) { a = Math.min(a, la); b = Math.max(b, la); c = Math.min(c, lo); d = Math.max(d, lo); }
+  if (st.step >= 2) for (const [, la, lo] of hospOf()) { a = Math.min(a, la); b = Math.max(b, la); c = Math.min(c, lo); d = Math.max(d, lo); }
   const top = $("#top").getBoundingClientRect().bottom + 8, bottom = window.innerHeight - $("#bottom").getBoundingClientRect().top + 8;
   map.fitBounds([[c, a], [d, b]], { padding: { top, bottom: Math.min(bottom, window.innerHeight * 0.6), left: 16, right: 16 }, duration: 0, maxZoom: 13, pitch: PITCH, bearing: 0 });
 }
@@ -227,7 +238,7 @@ function view2() {
   const ms = townMesh(), U = unserved(ms);
   $("#h2").innerHTML = U.length
     ? `今の公共交通で総合病院へ行けず、2040年までに需要が表に出てくる場所（${U.length}マス、1日${fmt(sum(U, "lost", 2040), 1)}回）を元に、導入例を自動で作りました。`
-    : `${st.town}は、村の中のどこからでも、デマンド（ベジバス）で総合病院へ行けます。`;
+    : `${st.town}は、${st.town}の中のどこからでも、デマンド（${DEMAND[st.town] || "デマンド"}）で総合病院へ行けます。`;
   $("#plans").innerHTML = PLANS.map((p) => {
     const e40 = effect(p, 2040);
     return `<button type="button" class="plan ${p.id === st.plan ? "on" : ""}" data-p="${p.id}">
@@ -265,7 +276,9 @@ function cellView() {
   const inPlan = st.step >= 2 && p && p.cover.some((x) => x.id === m.id);
   $("#cell-title").textContent = `${m.town}（1km四方）`;
   $("#cell-body").innerHTML = `総合病院へ: <span class="acc" style="color:${reach(m) ? "#1864ab" : "#c92a2a"}">${reach(m) ? "公共交通で行って帰れる" : "公共交通では行って帰れない（交通空白）"}</span>`
-    + (m.via ? `<br>バスで行って帰れる総合病院: ${m.via}` : "")
+    + (m.via ? `<br>${m.h === "鉄道で行って帰れる" ? "鉄道" : "バス"}で行って帰れる総合病院: ${m.via}` : "")
+    + (m.h === "デマンドで行ける" ? `<br>デマンド（${DEMAND[m.town] || ""}）の乗り場が1km以内にあります` : "")
+    + (m.h === "時刻表データの無いバス停だけ" ? `<br>近くにバス停はありますが、時刻表のオープンデータが無いので、行って帰れるかを確かめられません` : "")
     + (m.stopM != null ? `<br>いちばん近い時刻表つきのバス停まで ${fmt(m.stopM)}m` : "")
     + (st.step >= 2 && p ? `<br>${inPlan ? `案${p.id}で運ぶ場所です` : `案${p.id}では運びません`}` : "")
     + `<div class="stats">${stat("家族の送迎でまかなう通院", `${fmt(val(m, "esc", y), 1)}<small>回/日</small>`)}${stat("80歳以上", `${fmt(m.y["2025"].a80)}→${fmt(val(m, "a80", y))}<small>人</small>`)}${stat("送る世代（50〜69歳）", `${fmt(m.y["2025"].c)}→${fmt(val(m, "c", y))}<small>人</small>`)}${stat(`表に出る需要（${y}年）`, `${fmt(val(m, "lost", y), 1)}<small>回/日</small>`, true)}</div>`;
