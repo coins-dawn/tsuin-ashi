@@ -13,7 +13,7 @@ python3 -m http.server 8000
 ## 作り
 
 - `web/index.html` / `web/app.js` / `web/style.css`: 画面（MapLibre GL JS 4.7.1、地図は OpenFreeMap）
-- `web/data/meshes.json` / `web/data/towns.json`: 集計済みのデータ
+- `web/data/meshes.json` / `web/data/towns.json` / `web/data/bounds.geojson`: 集計済みのデータと町の境界
 - `.github/workflows/pages.yml`: `main` への push で `web/` を GitHub Pages に出す
 
 ## データの出典とライセンス
@@ -22,7 +22,7 @@ python3 -m http.server 8000
 
 - 関越交通バス GTFS（公共交通オープンデータセンター、CC BY 4.0）
 - 昭和村 AIデマンドバス「ベジバス」GTFS-Flex・需要情報（公共交通オープンデータセンター、CC BY 4.0）
-- 国土数値情報（1kmメッシュ別将来推計人口、バス停留所）: 国土交通省
+- 国土数値情報（1kmメッシュ別将来推計人口、バス停留所、行政区域）: 国土交通省
 - 全国都市交通特性調査: 国土交通省
 - 医療情報ネット: 厚生労働省
 - 地図: OpenFreeMap、© OpenMapTiles、© OpenStreetMap contributors

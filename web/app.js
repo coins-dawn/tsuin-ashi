@@ -8,7 +8,7 @@ const COL = {
 };
 const OK = new Set(["歩いて行ける", "バスで行って帰れる", "デマンドで行ける"]);
 const reach = (m) => OK.has(m.h);
-const REACH_COL = "#4dabf7", HIDDEN_COL = "#adb5bd", SHOWN_COL = "#f76707", PITCH = 50, COL_MAX_M = 5500;
+const BLANK_COL = "#ff6b6b", REACH_COL = "#4dabf7", HIDDEN_COL = "#adb5bd", SHOWN_COL = "#f76707", PITCH = 50, COL_MAX_M = 5500;
 // 柱の底面（マスの中央 60%）
 function pillar(id) {
   const r = ring(id), [x0, y0] = r[0], [x1, y1] = r[2], fx = (x1 - x0) * 0.2, fy = (y1 - y0) * 0.2;
@@ -20,7 +20,7 @@ const TOWNS = ["沼田市", "みなかみ町", "片品村", "川場村", "昭和
 const DAYS = 245, PER_PERSON = 0.1, DETOUR = 1.3, KMH = 30;
 const PLAN_COL = { A: "#1f6f5c", B: "#1971c2", C: "#7048e8", D: "#00897b" };
 const st = { town: "片品村", step: 1, y1: 2025, y3: 2025, plan: null, cell: null };
-let MESH = [], PLANS = [], map;
+let MESH = [], PLANS = [], BOUNDS = null, map;
 
 // ---- 幾何 ----
 function ring(id) {
@@ -94,7 +94,7 @@ function effect(p, y) {
 
 // ---- 地図 ----
 async function main() {
-  MESH = await fetch("data/meshes.json").then((r) => r.json());
+  [MESH, BOUNDS] = await Promise.all([fetch("data/meshes.json").then((r) => r.json()), fetch("data/bounds.geojson").then((r) => r.json())]);
   $("#town").innerHTML = TOWNS.map((t) => `<option ${t === st.town ? "selected" : ""}>${t}</option>`).join("");
   $("#town").addEventListener("change", (e) => { st.town = e.target.value; st.plan = null; st.cell = null; PLANS = makePlans(); go(1); fit(); });
   $("#steps").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.disabled) go(+b.dataset.s); });
@@ -115,9 +115,14 @@ async function main() {
   map.on("load", () => {
     const empty = { type: "FeatureCollection", features: [] };
     for (const s of ["mesh", "lost", "sel", "zone", "line", "stops", "links"]) map.addSource(s, { type: "geojson", data: empty });
-    for (const s of ["reach", "cols"]) map.addSource(s, { type: "geojson", data: empty });
+    for (const s of ["reach", "blank", "mask", "border", "cols"]) map.addSource(s, { type: "geojson", data: empty });
+    // 対象外: 選んだ町の外を灰色でかぶせる
+    map.addLayer({ id: "mask", type: "fill", source: "mask", paint: { "fill-color": "#868e96", "fill-opacity": 0.28 } });
+    // 交通空白: 人が住んでいて、総合病院へ公共交通で行って帰れない所
+    map.addLayer({ id: "blank", type: "fill", source: "blank", paint: { "fill-color": BLANK_COL, "fill-opacity": 0.32 } });
     // 交通空白の可視化: 総合病院へ公共交通で行って帰れる所だけを 1 色で塗る
     map.addLayer({ id: "reach", type: "fill", source: "reach", paint: { "fill-color": REACH_COL, "fill-opacity": 0.45 } });
+    map.addLayer({ id: "border", type: "line", source: "border", paint: { "line-color": "#343a40", "line-width": 2, "line-dasharray": [3, 2] } });
     // タップ用の見えない面
     map.addLayer({ id: "mesh-fill", type: "fill", source: "mesh", paint: { "fill-color": "#000", "fill-opacity": 0.01 } });
     map.addLayer({ id: "zone", type: "line", source: "zone", paint: { "line-color": ["get", "col"], "line-width": 2.2 } });
@@ -166,6 +171,13 @@ function render() {
   const coverSet = new Set(st.step >= 2 && p ? p.cover.map((m) => m.id) : []);
   map.getSource("mesh").setData({ type: "FeatureCollection", features: ms.map((m) => ({ type: "Feature", properties: { id: m.id }, geometry: { type: "Polygon", coordinates: [ring(m.id)] } })) });
   map.getSource("reach").setData({ type: "FeatureCollection", features: ms.filter(reach).map((m) => ({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [ring(m.id)] } })) });
+  map.getSource("blank").setData({ type: "FeatureCollection", features: ms.filter((m) => !reach(m)).map((m) => ({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [ring(m.id)] } })) });
+  const tb = BOUNDS.features.find((f) => f.properties.name === st.town);
+  if (tb) {
+    const holes = tb.geometry.type === "Polygon" ? [tb.geometry.coordinates[0]] : tb.geometry.coordinates.map((p) => p[0]);
+    map.getSource("mask").setData({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [[[120, 20], [155, 20], [155, 50], [120, 50], [120, 20]], ...holes] } });
+    map.getSource("border").setData(tb);
+  }
   // 柱の高さは町ごとに合わせる（町でいちばん多いマスが COL_MAX_M メートル）
   const k = COL_MAX_M / Math.max(...ms.map((m) => Math.max(m.y["2025"].esc, m.y["2040"].esc)), 0.1);
   const colMs = st.step === 1 ? ms : ms.filter((m) => coverSet.has(m.id));
@@ -181,7 +193,9 @@ function render() {
   map.getSource("sel").setData(st.cell ? { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: ring(st.cell) } } : { type: "FeatureCollection", features: [] });
 
   // 凡例
-  $("#legend").innerHTML = `<div><i style="background:${REACH_COL};opacity:.6"></i>総合病院へ公共交通で行って帰れる所<br><span class="sub">家から1km以内に乗り場がある所。塗られていない所が交通空白</span></div>`
+  $("#legend").innerHTML = `<div><i style="background:${REACH_COL};opacity:.6"></i>総合病院へ公共交通で行って帰れる所<br><span class="sub">家から1km以内の乗り場から</span></div>`
+    + `<div><i style="background:${BLANK_COL};opacity:.6"></i>交通空白（人が住んでいて、行って帰れない所）</div>`
+    + `<div><i style="background:#868e96;opacity:.5"></i>対象外（${st.town}の外）<br><span class="sub">町の中の白い所は、人が住んでいない所</span></div>`
     + `<div><i style="background:${HIDDEN_COL}"></i>柱の高さ: 家族の送迎でまかなっている通院</div>`
     + `<div><i style="background:${SHOWN_COL}"></i>柱の上: 送る人を失って表に出た通院（${y}年）</div>`
     + (st.step >= 2 ? `<div class="sub">②③では、案で運ぶ場所の柱だけを出しています</div>` : "");
@@ -200,8 +214,8 @@ function view1(ms) {
   const r = (yy) => sum(ms, "c", yy) / sum(ms, "a80", yy);
   const escU = sum(U, "esc", y);
   $("#h1").innerHTML = y === 2025
-    ? `${st.town}では、65歳以上の通院のうち<b>1日${fmt(esc)}回</b>を家族の車の送迎がまかなっていて、公共交通の需要としては見えていません（柱の高さ）。うち<b>${fmt(escU)}回</b>は、交通空白（塗られていない所）からです。年を進めると、送る人を失って表に出る分（柱の上の橙）が伸びます。`
-    : `${st.town}では、${y}年までに、家族の送迎でまかなっていた通院のうち<b>1日${fmt(lost)}回</b>が、送る人を失って表に出る見込みです（柱の上の橙）。うち<b>${fmt(lostU)}回</b>は、交通空白（塗られていない所）から出ます。`;
+    ? `${st.town}では、65歳以上の通院のうち<b>1日${fmt(esc)}回</b>を家族の車の送迎がまかなっていて、公共交通の需要としては見えていません（柱の高さ）。うち<b>${fmt(escU)}回</b>は、交通空白（赤い所）からです。年を進めると、送る人を失って表に出る分（柱の上の橙）が伸びます。`
+    : `${st.town}では、${y}年までに、家族の送迎でまかなっていた通院のうち<b>1日${fmt(lost)}回</b>が、送る人を失って表に出る見込みです（柱の上の橙）。うち<b>${fmt(lostU)}回</b>は、交通空白（赤い所）から出ます。`;
   $("#s1").innerHTML = [
     stat(`家族の送迎でまかなう通院`, `${fmt(esc)}<small>回/日</small>`),
     stat(`表に出る通院（${y}年）`, `${fmt(lost)}<small>回/日</small>`, y > 2025),
