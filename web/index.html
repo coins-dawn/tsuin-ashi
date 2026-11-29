@@ -2,78 +2,97 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="description" content="1km四方ごとの通院の見積もりと、医療機関への公共交通での行き帰りの地図（試作）">
 <meta name="theme-color" content="#1f6f5c">
 <title>通院の足の見通し</title>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <h1>通院の足の見通し</h1>
-  <p class="lead">家族に車で送ってもらっている通院は、送る人が減ると行き場を失います。それが何年後に、どこで、1日何回になるかを、1km四方ごとに見積もります。</p>
-</header>
+<div id="map"></div>
 
-<main>
-  <section class="card controls">
-    <label class="row"><span>地域</span><select id="town"></select></label>
-    <div class="row"><span>年</span><div class="seg" id="years"></div></div>
-    <div class="row"><span>行き先</span><div class="seg" id="dest">
-      <button data-v="h" class="on">総合病院</button><button data-v="c">いちばん近い医療機関</button>
-    </div></div>
-  </section>
+<!-- 上の板: 選ぶもの -->
+<section class="w top" id="top">
+  <div class="head">
+    <h1>通院の足の見通し</h1>
+    <button type="button" class="link" id="open-about">このサービスについて</button>
+  </div>
+  <div class="row">
+    <select id="town" aria-label="地域"></select>
+    <div class="seg" id="years" aria-label="年"></div>
+  </div>
+  <div class="row">
+    <span class="lab">行き先</span>
+    <div class="seg" id="dest">
+      <button type="button" data-v="h" class="on">総合病院</button><button type="button" data-v="c">近くの医療機関</button>
+    </div>
+  </div>
+</section>
 
-  <section class="card story">
-    <p id="headline"></p>
-    <div class="stats" id="stats"></div>
-  </section>
+<!-- 色の見方 -->
+<details class="w legend" id="legend-box">
+  <summary>色の見方</summary>
+  <div id="legend"></div>
+</details>
 
-  <section class="mapwrap">
-    <div id="map"></div>
-    <div class="legend" id="legend"></div>
-  </section>
-  <p class="note">色は、その場所から平日に公共交通で行き先へ行って帰れるか（7時以降に出て11時までに着き、17時半までに帰る）。円の大きさは、選んだ年に送る人を失う通院の回数。マスをタップすると中身が出ます。</p>
+<!-- 下の板: 地域のまとめ／マスの中身 -->
+<section class="w bottom" id="bottom">
+  <div id="area">
+    <p class="headline" id="headline"></p>
+    <div class="stats" id="stats-main"></div>
+    <details class="more">
+      <summary>くわしく</summary>
+      <div class="stats" id="stats-more"></div>
+      <p class="note">色は、その場所から平日に公共交通で行き先へ行って帰れるか（7時以降に出て11時までに着き、17時半までに帰る）。円は、選んだ年に送る人を失う通院の多さ。マスをタップすると中身が出ます。</p>
+    </details>
+  </div>
+  <div id="cell" hidden>
+    <div class="cell-head"><b id="cell-title"></b><button type="button" class="link" id="cell-back">地域のまとめにもどる</button></div>
+    <div id="cell-body"></div>
+  </div>
+</section>
 
-  <section class="card" id="check">
+<!-- このサービスについて -->
+<div class="about" id="about" hidden>
+  <div class="about-in">
+    <div class="about-head"><b>このサービスについて</b><button type="button" class="close" id="close-about" aria-label="閉じる">×</button></div>
+    <p>家族に車で送ってもらっている通院は、送る人が減ると行き場を失います。それが何年後に、どこで、1日何回になるかを、1km四方ごとに見積もります。</p>
+
     <h2>答え合わせ: 昭和村のデマンドバス</h2>
-    <p>昭和村のAIデマンドバス「ベジバス」は、2つの総合病院のすぐ前まで行けます。それでも、平日に病院・診療所の近くで降りる利用は<b>1日2.6回</b>（国立沼田病院0.85回、診療所1.78回）でした。この試算の村の通院（65歳以上）<b>1日161回</b>の約1.6%です。</p>
+    <p>昭和村のAIデマンドバス「ベジバス」は、2つの総合病院のすぐ前まで行けます。それでも、平日に病院・診療所の近くで降りる利用は<b>1日2.6回</b>（国立沼田病院0.85回、診療所1.78回）でした。この見積もりの村の通院（65歳以上）<b>1日161回</b>の約1.6%です。</p>
     <p>今の通院は、ほぼ自分の運転か家族の送迎で行われていて、公共交通の需要は見えていません。送る人が減ると、2040年には村だけで<b>1日27回</b>の通院が送る人を失う見込みです。今の病院・診療所行きの利用の10倍規模です。</p>
-    <p class="src">ベジバスの乗降実績（2025年10月〜2026年3月の平日130日）: 公共交通オープンデータセンター（ODPT）</p>
-  </section>
+    <p class="src">ベジバスの乗降実績（2025年10月〜2026年3月の平日130日）</p>
 
-  <section class="card">
     <h2>見積もりの置き方</h2>
     <ul>
       <li><b>通院の回数</b>: 年齢別の人口（1km四方、将来推計）× 年齢別の通院の回数。地方都市の平日の平均で、60代0.053回、70代0.076回、80歳以上0.102回（1人1日あたり）。</li>
       <li><b>送迎に頼る通院</b>: 通院のうち、車に同乗して行く割合。60代16%、70代23%、80歳以上50%。</li>
       <li><b>送る人を失う通院</b>: 送る世代（50〜69歳）÷ 80歳以上 の比が、2025年より下がった分だけ、送迎が支えられなくなると置きました。</li>
       <li><b>公共交通で行けるか</b>: 家から800m以内のバス停（高齢者の歩きで約20分まで）から、乗り換えも含めて探しました。昭和村は、ベジバスの乗降場所が800m以内なら「デマンドで行ける」としました。</li>
-      <li><b>いちばん近い医療機関</b>: 内科があり、水曜の午前に開いている診療所と、総合病院2つ（利根中央病院・国立沼田病院）。</li>
+      <li><b>近くの医療機関</b>: 内科があり、水曜の午前に開いている診療所と、総合病院2つ（利根中央病院・国立沼田病院）。</li>
     </ul>
-    <h3>限界</h3>
+    <h2>限界</h2>
     <ul>
       <li>通院の回数と同乗の割合は、全国の地方都市の平均を当てはめた推計です。町村では、もっと車に頼っている可能性があります。</li>
       <li>町の外に住む子による送迎は考えていません。</li>
       <li>病院の送迎バス、鉄道（JR上越線）、タクシーは含めていません。</li>
       <li>代表日（2026年12月2日・水曜）のダイヤで判定しています。</li>
     </ul>
-  </section>
-</main>
+    <h2>出典（いずれも加工して作成）</h2>
+    <ul class="src">
+      <li>関越交通バス GTFS（2026年9月19日版）、昭和村 AIデマンドバス「ベジバス」GTFS-Flex・需要情報: 公共交通オープンデータセンター（ODPT）、CC BY 4.0</li>
+      <li>1kmメッシュ別将来推計人口（令和6年国政局推計）、バス停留所（令和4年）: 国土交通省 国土数値情報</li>
+      <li>全国都市交通特性調査（令和3年）: 国土交通省</li>
+      <li>医療機関の所在地・診療時間（2026年6月1日）: 厚生労働省 医療情報ネット</li>
+      <li>地図: OpenFreeMap、© OpenMapTiles、© OpenStreetMap contributors</li>
+    </ul>
+    <p class="src">試作です。数字は推計で、誤りを含むことがあります。</p>
+  </div>
+</div>
 
-<footer>
-  <p><b>出典</b>（いずれも加工して作成）</p>
-  <ul>
-    <li>関越交通バス GTFS（2026年9月19日版）、昭和村 AIデマンドバス「ベジバス」GTFS-Flex・需要情報: 公共交通オープンデータセンター（ODPT）、CC BY 4.0</li>
-    <li>1kmメッシュ別将来推計人口（令和6年国政局推計）、バス停留所（令和4年）: 国土交通省 国土数値情報</li>
-    <li>全国都市交通特性調査（令和3年）: 国土交通省</li>
-    <li>医療機関の所在地・診療時間（2026年6月1日）: 厚生労働省 医療情報ネット</li>
-    <li>地図: 地理院タイル（淡色地図）</li>
-  </ul>
-  <p>試作です。数字は推計で、誤りを含むことがあります。</p>
-</footer>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
