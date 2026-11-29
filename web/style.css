@@ -24,7 +24,7 @@ button { font: inherit; color: inherit; }
 .seg button.on { background: var(--accent); color: #fff; font-weight: 700; }
 
 /* 色の見方 */
-.legend { right: var(--gap); top: 136px; font-size: 11.5px; padding: 6px 9px; max-width: 62vw; }
+.legend { right: var(--gap); top: 150px; font-size: 11.5px; padding: 6px 9px; max-width: 62vw; }
 .legend summary { cursor: pointer; font-weight: 700; font-size: 12px; }
 .legend #legend { margin-top: 4px; line-height: 1.6; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
@@ -61,7 +61,7 @@ button { font: inherit; color: inherit; }
 .src { color: var(--sub); font-size: 12px; }
 
 /* 地図の部品 */
-.maplibregl-ctrl-top-right { top: 136px; }
+.maplibregl-ctrl-top-right { top: 150px; }
 .maplibregl-ctrl-top-right .maplibregl-ctrl { margin-top: 40px; }
 .maplibregl-popup-content { padding: 4px 8px; font-size: 12px; }
 .hosp { background: #1565c0; color: #fff; font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 99px; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
@@ -73,3 +73,24 @@ button { font: inherit; color: inherit; }
   .maplibregl-ctrl-top-right { top: 0; }
   .maplibregl-ctrl-top-right .maplibregl-ctrl { margin-top: 10px; }
 }
+
+/* 段（① 潜在需要 › ② 導入例 › ③ 効果） */
+.steps { display: flex; align-items: center; gap: 4px; margin-top: 6px; font-size: 12px; color: #adb5bd; }
+.steps button { border: 1px solid var(--line); background: #fff; color: var(--sub); border-radius: 99px; padding: 3px 10px; font-size: 12.5px; cursor: pointer; }
+.steps button.on { background: var(--ink); border-color: var(--ink); color: #fff; font-weight: 700; }
+.steps button:disabled { opacity: .4; cursor: default; }
+/* 年のスライダー */
+.yearbar { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.yearbar b { flex: none; font-size: 15px; min-width: 6.5em; color: var(--accent); }
+.yearbar input { flex: 1; accent-color: var(--accent); }
+.next { display: block; width: 100%; margin-top: 10px; padding: 10px; font-size: 15px; font-weight: 700; color: #fff; background: var(--accent); border: 0; border-radius: 8px; cursor: pointer; }
+/* 導入例 */
+.plans { display: flex; flex-direction: column; gap: 6px; }
+.plan { display: flex; gap: 8px; align-items: flex-start; text-align: left; border: 1.5px solid var(--line); background: #fff; border-radius: 10px; padding: 7px 9px; cursor: pointer; font-size: 13px; line-height: 1.5; }
+.plan.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink) inset; }
+.plan small { color: var(--sub); font-size: 11.5px; }
+.plan small b { color: var(--warn); }
+.pid { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color: #fff; font-weight: 800; font-size: 13px; margin-right: 4px; }
+.plan-name { font-size: 13px; margin-bottom: 6px; display: flex; align-items: center; gap: 2px; }
+.legend .sub { color: var(--sub); font-size: 11px; margin-top: 2px; }
+.top .row { margin-top: 6px; }
