@@ -19,7 +19,7 @@ const TOWNS = ["沼田市", "みなかみ町", "片品村", "川場村", "昭和
 // 置いた数字（このサービスについて に同じ）
 const DAYS = 245, PER_PERSON = 0.1, DETOUR = 1.3, KMH = 30;
 const PLAN_COL = { A: "#1f6f5c", B: "#1971c2", C: "#7048e8", D: "#00897b" };
-const st = { town: "片品村", step: 1, y1: 2040, y3: 2026, plan: null, cell: null };
+const st = { town: "片品村", step: 1, y1: 2025, y3: 2025, plan: null, cell: null };
 let MESH = [], PLANS = [], map;
 
 // ---- 幾何 ----
@@ -102,6 +102,7 @@ async function main() {
   $("#to3").addEventListener("click", () => go(3));
   $("#y1").addEventListener("input", (e) => { st.y1 = +e.target.value; render(); });
   $("#y3").addEventListener("input", (e) => { st.y3 = +e.target.value; render(); });
+  $("#reload").addEventListener("click", (e) => { e.preventDefault(); location.reload(); });
   $("#open-about").addEventListener("click", () => ($("#about").hidden = false));
   $("#close-about").addEventListener("click", () => ($("#about").hidden = true));
   $("#about").addEventListener("click", (e) => { if (e.target.id === "about") $("#about").hidden = true; });
@@ -226,8 +227,10 @@ function view3(p) {
   if (!p) return;
   const y = st.y3, e = effect(p, y), e40 = effect(p, 2040);
   $("#p3-name").innerHTML = `<span class="pid" style="background:${PLAN_COL[p.id]}">${p.id}</span><b>${p.type}</b> ${p.title}`;
-  $("#y3-label").textContent = `${y}年${y === 2026 ? "（導入した年）" : ""}`;
-  $("#h3").innerHTML = `${y}年には、送る人を失った通院のうち<b>1日${fmt(e.trips, 1)}回</b>（通院する人 約${fmt(e.people)}人）を運べます。`
+  $("#y3-label").textContent = `${y}年${y === 2025 ? "（導入した年）" : ""}`;
+  $("#h3").innerHTML = e.trips < 0.05
+    ? `導入した${y}年は、通院の多くをまだ家族の送迎がまかなっていて、この案に乗る需要はほとんど表に出ていません。年を進めると、送る人を失った通院が乗り始め、2040年には<b>1日${fmt(e40.trips, 1)}回</b>（通院する人 約${fmt(e40.people)}人）になる見込みです。`
+    : `${y}年には、送る人を失った通院のうち<b>1日${fmt(e.trips, 1)}回</b>（通院する人 約${fmt(e.people)}人）を運べます。`
     + (y < 2040 ? ` 2040年には1日${fmt(e40.trips, 1)}回に増える見込みです。初めの年の利用が少なくても、年を追って乗る人が増えます。` : "")
     + ` 導入しなければ、この通院は行き場を失い、タクシーに頼るか、通院を控えることになります。`;
   $("#s3").innerHTML = [
