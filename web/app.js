@@ -7,6 +7,13 @@ const COL = {
   "時刻表データの無いバス停だけ": "#8e24aa", "歩ける範囲にバス停が無い": "#c62828",
 };
 const OK = new Set(["歩いて行ける", "バスで行って帰れる", "デマンドで行ける"]);
+const reach = (m) => OK.has(m.h);
+const REACH_COL = "#4dabf7", HIDDEN_COL = "#adb5bd", SHOWN_COL = "#f76707", PITCH = 50, COL_MAX_M = 5500;
+// 柱の底面（マスの中央 60%）
+function pillar(id) {
+  const r = ring(id), [x0, y0] = r[0], [x1, y1] = r[2], fx = (x1 - x0) * 0.2, fy = (y1 - y0) * 0.2;
+  return [[x0 + fx, y0 + fy], [x1 - fx, y0 + fy], [x1 - fx, y1 - fy], [x0 + fx, y1 - fy], [x0 + fx, y0 + fy]];
+}
 const HOSP = [["利根中央病院", 36.625557, 139.051462], ["国立沼田病院", 36.645913, 139.061109]];
 const TOWNS = ["沼田市", "みなかみ町", "片品村", "川場村", "昭和村"];
 // 置いた数字（このサービスについて に同じ）
@@ -102,17 +109,22 @@ async function main() {
   if (window.innerWidth >= 900) $("#legend-box").open = true;
   PLANS = makePlans();
 
-  map = new maplibregl.Map({ container: "map", style: "https://tiles.openfreemap.org/styles/positron", center: [139.13, 36.72], zoom: 9, attributionControl: { compact: true } });
-  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+  map = new maplibregl.Map({ container: "map", style: "https://tiles.openfreemap.org/styles/positron", center: [139.13, 36.72], zoom: 9, pitch: PITCH, maxPitch: 70, attributionControl: { compact: true } });
+  map.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: true }), "top-right");
   map.on("load", () => {
     const empty = { type: "FeatureCollection", features: [] };
     for (const s of ["mesh", "lost", "sel", "zone", "line", "stops", "links"]) map.addSource(s, { type: "geojson", data: empty });
-    map.addLayer({ id: "mesh-fill", type: "fill", source: "mesh", paint: { "fill-color": ["get", "col"], "fill-opacity": ["get", "op"] } });
-    map.addLayer({ id: "mesh-line", type: "line", source: "mesh", paint: { "line-color": ["get", "col"], "line-width": 0.6, "line-opacity": ["*", ["get", "op"], 1.6] } });
+    for (const s of ["reach", "cols"]) map.addSource(s, { type: "geojson", data: empty });
+    // 交通空白の可視化: 総合病院へ公共交通で行って帰れる所だけを 1 色で塗る
+    map.addLayer({ id: "reach", type: "fill", source: "reach", paint: { "fill-color": REACH_COL, "fill-opacity": 0.45 } });
+    // タップ用の見えない面
+    map.addLayer({ id: "mesh-fill", type: "fill", source: "mesh", paint: { "fill-color": "#000", "fill-opacity": 0.01 } });
     map.addLayer({ id: "zone", type: "line", source: "zone", paint: { "line-color": ["get", "col"], "line-width": 2.2 } });
     map.addLayer({ id: "links", type: "line", source: "links", paint: { "line-color": "#7048e8", "line-width": 1.5, "line-dasharray": [2, 2] } });
     map.addLayer({ id: "line", type: "line", source: "line", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#1f6f5c", "line-width": 4 } });
-    map.addLayer({ id: "lost", type: "circle", source: "lost", paint: { "circle-radius": R_EXPR, "circle-color": "#fff", "circle-opacity": 0.6, "circle-stroke-color": "#222", "circle-stroke-width": 1 } });
+    // 柱: 下（灰）＝家族の送迎でまかなっている通院、上（橙）＝送る人を失って表に出た通院
+    map.addLayer({ id: "col-hidden", type: "fill-extrusion", source: "cols", paint: { "fill-extrusion-color": HIDDEN_COL, "fill-extrusion-base": 0, "fill-extrusion-height": ["get", "h0"], "fill-extrusion-opacity": 0.9 } });
+    map.addLayer({ id: "col-shown", type: "fill-extrusion", source: "cols", filter: [">", ["-", ["get", "h1"], ["get", "h0"]], 1], paint: { "fill-extrusion-color": SHOWN_COL, "fill-extrusion-base": ["get", "h0"], "fill-extrusion-height": ["get", "h1"], "fill-extrusion-opacity": 0.95 } });
     map.addLayer({ id: "stops", type: "circle", source: "stops", paint: { "circle-radius": 6, "circle-color": "#fff", "circle-stroke-color": "#1f6f5c", "circle-stroke-width": 3 } });
     map.addLayer({ id: "sel", type: "line", source: "sel", paint: { "line-color": "#111", "line-width": 3 } });
     for (const [n, la, lo] of HOSP) {
@@ -129,9 +141,10 @@ async function main() {
 function fit() {
   let a = 90, b = -90, c = 180, d = -180;
   for (const m of townMesh()) for (const [lo, la] of ring(m.id)) { a = Math.min(a, la); b = Math.max(b, la); c = Math.min(c, lo); d = Math.max(d, lo); }
-  for (const [, la, lo] of HOSP) { a = Math.min(a, la); b = Math.max(b, la); c = Math.min(c, lo); d = Math.max(d, lo); }
+  // ①は町だけに寄せる。②③は案が病院まで行くので、病院も入れる
+  if (st.step >= 2) for (const [, la, lo] of HOSP) { a = Math.min(a, la); b = Math.max(b, la); c = Math.min(c, lo); d = Math.max(d, lo); }
   const top = $("#top").getBoundingClientRect().bottom + 8, bottom = window.innerHeight - $("#bottom").getBoundingClientRect().top + 8;
-  map.fitBounds([[c, a], [d, b]], { padding: { top, bottom: Math.min(bottom, window.innerHeight * 0.6), left: 16, right: 16 }, duration: 0, maxZoom: 13 });
+  map.fitBounds([[c, a], [d, b]], { padding: { top, bottom: Math.min(bottom, window.innerHeight * 0.6), left: 16, right: 16 }, duration: 0, maxZoom: 13, pitch: PITCH, bearing: 0 });
 }
 
 function go(step) {
@@ -150,14 +163,15 @@ function render() {
   if (!map?.getSource("mesh")) return;
   const ms = townMesh(), p = plan(), y = st.step === 3 ? st.y3 : st.y1;
   const coverSet = new Set(st.step >= 2 && p ? p.cover.map((m) => m.id) : []);
-  // マス: ①は行き方の色、②③は案で運ぶマスを濃く、ほかを薄く
-  map.getSource("mesh").setData({ type: "FeatureCollection", features: ms.map((m) => {
-    const inPlan = coverSet.has(m.id);
-    const op = st.step === 1 ? (OK.has(m.h) ? 0.3 : 0.5) : (inPlan ? 0.55 : 0.12);
-    return { type: "Feature", properties: { id: m.id, col: COL[m.h] || "#999", op }, geometry: { type: "Polygon", coordinates: [ring(m.id)] } };
+  map.getSource("mesh").setData({ type: "FeatureCollection", features: ms.map((m) => ({ type: "Feature", properties: { id: m.id }, geometry: { type: "Polygon", coordinates: [ring(m.id)] } })) });
+  map.getSource("reach").setData({ type: "FeatureCollection", features: ms.filter(reach).map((m) => ({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [ring(m.id)] } })) });
+  // 柱の高さは町ごとに合わせる（町でいちばん多いマスが COL_MAX_M メートル）
+  const k = COL_MAX_M / Math.max(...ms.map((m) => Math.max(m.y["2025"].esc, m.y["2040"].esc)), 0.1);
+  const colMs = st.step === 1 ? ms : ms.filter((m) => coverSet.has(m.id));
+  map.getSource("cols").setData({ type: "FeatureCollection", features: colMs.filter((m) => val(m, "esc", y) >= 0.05).map((m) => {
+    const e = val(m, "esc", y), l = Math.min(e, val(m, "lost", y));
+    return { type: "Feature", properties: { h0: (e - l) * k, h1: e * k }, geometry: { type: "Polygon", coordinates: [pillar(m.id)] } };
   }) });
-  const lostMs = st.step === 1 ? ms : ms.filter((m) => coverSet.has(m.id));
-  map.getSource("lost").setData({ type: "FeatureCollection", features: lostMs.filter((m) => val(m, "lost", y) >= 0.2).map((m) => ({ type: "Feature", properties: { rm: radiusM(val(m, "lost", y)) }, geometry: { type: "Point", coordinates: pt(m) } })) });
   const g = st.step >= 2 && p ? p.geo : {};
   map.getSource("zone").setData({ type: "FeatureCollection", features: (g.zone || []).map((m) => ({ type: "Feature", properties: { col: PLAN_COL[p.id] }, geometry: { type: "LineString", coordinates: ring(m.id) } })) });
   map.getSource("line").setData({ type: "FeatureCollection", features: g.line ? [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: g.line } }] : [] });
@@ -166,10 +180,10 @@ function render() {
   map.getSource("sel").setData(st.cell ? { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: ring(st.cell) } } : { type: "FeatureCollection", features: [] });
 
   // 凡例
-  const used = new Set(ms.map((m) => m.h));
-  $("#legend").innerHTML = Object.keys(COL).filter((x) => used.has(x)).map((x) => `<div><i style="background:${COL[x]}"></i>${x}</div>`).join("")
-    + `<div><span class="ring"></span>表に出る需要（送る人を失う通院、${y}年）</div>`
-    + (st.step >= 2 ? `<div class="sub">②③では、案で運ぶマスを濃く出しています</div>` : "");
+  $("#legend").innerHTML = `<div><i style="background:${REACH_COL};opacity:.6"></i>総合病院へ公共交通で行って帰れる所<br><span class="sub">家から1km以内に乗り場がある所。塗られていない所が交通空白</span></div>`
+    + `<div><i style="background:${HIDDEN_COL}"></i>柱の高さ: 家族の送迎でまかなっている通院</div>`
+    + `<div><i style="background:${SHOWN_COL}"></i>柱の上: 送る人を失って表に出た通院（${y}年）</div>`
+    + (st.step >= 2 ? `<div class="sub">②③では、案で運ぶ場所の柱だけを出しています</div>` : "");
 
   $("#v1").hidden = st.step !== 1 || !!st.cell; $("#v2").hidden = st.step !== 2 || !!st.cell; $("#v3").hidden = st.step !== 3 || !!st.cell; $("#cell").hidden = !st.cell;
   if (st.cell) return cellView();
@@ -183,13 +197,14 @@ function view1(ms) {
   $("#y1-label").textContent = `${y}年${y === 2025 ? "（基準）" : ""}`;
   const esc = sum(ms, "esc", y), lost = sum(ms, "lost", y), lostU = sum(U, "lost", y);
   const r = (yy) => sum(ms, "c", yy) / sum(ms, "a80", yy);
+  const escU = sum(U, "esc", y);
   $("#h1").innerHTML = y === 2025
-    ? `${st.town}では、65歳以上の通院のうち<b>1日${fmt(esc)}回</b>を、家族などの車の送迎が支えています。この需要は、公共交通の利用者数には表れていません。年を進めると、送る人を失って表に出てくる需要が見えます。`
-    : `${st.town}では、${y}年までに、送迎に頼る通院のうち<b>1日${fmt(lost)}回</b>が送る人を失い、需要として表に出てくる見込みです。うち<b>${fmt(lostU)}回</b>は、今の公共交通では総合病院へ行って帰れない場所から出ます。`;
+    ? `${st.town}では、65歳以上の通院のうち<b>1日${fmt(esc)}回</b>を家族の車の送迎がまかなっていて、公共交通の需要としては見えていません（柱の高さ）。うち<b>${fmt(escU)}回</b>は、交通空白（塗られていない所）からです。年を進めると、送る人を失って表に出る分（柱の上の橙）が伸びます。`
+    : `${st.town}では、${y}年までに、家族の送迎でまかなっていた通院のうち<b>1日${fmt(lost)}回</b>が、送る人を失って表に出る見込みです（柱の上の橙）。うち<b>${fmt(lostU)}回</b>は、交通空白（塗られていない所）から出ます。`;
   $("#s1").innerHTML = [
-    stat(`表に出る需要（${y}年）`, `${fmt(lost)}<small>回/日</small>`, y > 2025),
-    stat("うち公共交通で行けない所から", `${fmt(lostU)}<small>回/日</small>`, y > 2025),
-    stat("送る世代÷80歳以上", `${r(2025).toFixed(1)}→${r(y).toFixed(1)}`),
+    stat(`家族の送迎でまかなう通院`, `${fmt(esc)}<small>回/日</small>`),
+    stat(`表に出る通院（${y}年）`, `${fmt(lost)}<small>回/日</small>`, y > 2025),
+    stat("うち交通空白から", `${fmt(lostU)}<small>回/日</small>`, y > 2025),
   ].join("");
 }
 
@@ -229,14 +244,14 @@ function view3(p) {
 
 function cellView() {
   const m = MESH.find((x) => x.id === st.cell); if (!m) return;
-  const y = st.step === 3 ? st.y3 : st.y1, c = COL[m.h], p = plan();
+  const y = st.step === 3 ? st.y3 : st.y1, p = plan();
   const inPlan = st.step >= 2 && p && p.cover.some((x) => x.id === m.id);
   $("#cell-title").textContent = `${m.town}（1km四方）`;
-  $("#cell-body").innerHTML = `総合病院へ: <span class="acc" style="color:${c}">${m.h}</span>`
+  $("#cell-body").innerHTML = `総合病院へ: <span class="acc" style="color:${reach(m) ? "#1864ab" : "#c92a2a"}">${reach(m) ? "公共交通で行って帰れる" : "公共交通では行って帰れない（交通空白）"}</span>`
     + (m.via ? `<br>バスで行って帰れる総合病院: ${m.via}` : "")
     + (m.stopM != null ? `<br>いちばん近い時刻表つきのバス停まで ${fmt(m.stopM)}m` : "")
     + (st.step >= 2 && p ? `<br>${inPlan ? `案${p.id}で運ぶ場所です` : `案${p.id}では運びません`}` : "")
-    + `<div class="stats">${stat("80歳以上", `${fmt(m.y["2025"].a80)}→${fmt(val(m, "a80", y))}<small>人</small>`)}${stat("送る世代（50〜69歳）", `${fmt(m.y["2025"].c)}→${fmt(val(m, "c", y))}<small>人</small>`)}${stat(`表に出る需要（${y}年）`, `${fmt(val(m, "lost", y), 1)}<small>回/日</small>`, y > 2025)}</div>`;
+    + `<div class="stats">${stat("家族の送迎でまかなう通院", `${fmt(val(m, "esc", y), 1)}<small>回/日</small>`)}${stat("80歳以上", `${fmt(m.y["2025"].a80)}→${fmt(val(m, "a80", y))}<small>人</small>`)}${stat("送る世代（50〜69歳）", `${fmt(m.y["2025"].c)}→${fmt(val(m, "c", y))}<small>人</small>`)}${stat(`表に出る需要（${y}年）`, `${fmt(val(m, "lost", y), 1)}<small>回/日</small>`, y > 2025)}</div>`;
 }
 
 main();

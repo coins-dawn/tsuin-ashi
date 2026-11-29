@@ -9,8 +9,8 @@
    "lost": 0,
    "lostNoH": 0,
    "lostNoC": 0,
-   "a80NoH": 2362,
-   "a80NoC": 1966
+   "a80NoH": 1673,
+   "a80NoC": 1394
   },
   "2030": {
    "a80": 11049,
@@ -19,10 +19,10 @@
    "tsuin": 2233,
    "esc": 799,
    "lost": 174,
-   "lostNoH": 53,
-   "lostNoC": 47,
-   "a80NoH": 2767,
-   "a80NoC": 2308
+   "lostNoH": 39,
+   "lostNoC": 34,
+   "a80NoH": 1961,
+   "a80NoC": 1627
   },
   "2035": {
    "a80": 11855,
@@ -31,10 +31,10 @@
    "tsuin": 2180,
    "esc": 811,
    "lost": 278,
-   "lostNoH": 84,
-   "lostNoC": 75,
-   "a80NoH": 3057,
-   "a80NoC": 2583
+   "lostNoH": 63,
+   "lostNoC": 55,
+   "a80NoH": 2174,
+   "a80NoC": 1813
   },
   "2040": {
    "a80": 11789,
@@ -43,10 +43,10 @@
    "tsuin": 2115,
    "esc": 793,
    "lost": 326,
-   "lostNoH": 100,
-   "lostNoC": 90,
-   "a80NoH": 3085,
-   "a80NoC": 2629
+   "lostNoH": 74,
+   "lostNoC": 65,
+   "a80NoH": 2197,
+   "a80NoC": 1835
   }
  },
  "沼田市": {
@@ -59,8 +59,8 @@
    "lost": 0,
    "lostNoH": 0,
    "lostNoC": 0,
-   "a80NoH": 1429,
-   "a80NoC": 1186
+   "a80NoH": 918,
+   "a80NoC": 802
   },
   "2030": {
    "a80": 6527,
@@ -69,10 +69,10 @@
    "tsuin": 1314,
    "esc": 471,
    "lost": 90,
-   "lostNoH": 34,
-   "lostNoC": 30,
-   "a80NoH": 1739,
-   "a80NoC": 1449
+   "lostNoH": 23,
+   "lostNoC": 21,
+   "a80NoH": 1120,
+   "a80NoC": 974
   },
   "2035": {
    "a80": 6919,
@@ -81,10 +81,10 @@
    "tsuin": 1297,
    "esc": 478,
    "lost": 146,
-   "lostNoH": 53,
-   "lostNoC": 47,
-   "a80NoH": 1950,
-   "a80NoC": 1644
+   "lostNoH": 36,
+   "lostNoC": 33,
+   "a80NoH": 1253,
+   "a80NoC": 1089
   },
   "2040": {
    "a80": 6877,
@@ -93,10 +93,10 @@
    "tsuin": 1281,
    "esc": 472,
    "lost": 177,
-   "lostNoH": 63,
-   "lostNoC": 56,
-   "a80NoH": 1976,
-   "a80NoC": 1675
+   "lostNoH": 43,
+   "lostNoC": 39,
+   "a80NoH": 1272,
+   "a80NoC": 1100
   }
  },
  "みなかみ町": {
@@ -109,8 +109,8 @@
    "lost": 0,
    "lostNoH": 0,
    "lostNoC": 0,
-   "a80NoH": 662,
-   "a80NoC": 510
+   "a80NoH": 593,
+   "a80NoC": 429
   },
   "2030": {
    "a80": 2702,
@@ -119,10 +119,10 @@
    "tsuin": 542,
    "esc": 195,
    "lost": 47,
-   "lostNoH": 14,
-   "lostNoC": 11,
-   "a80NoH": 730,
-   "a80NoC": 560
+   "lostNoH": 12,
+   "lostNoC": 8,
+   "a80NoH": 645,
+   "a80NoC": 457
   },
   "2035": {
    "a80": 2796,
@@ -131,10 +131,10 @@
    "tsuin": 510,
    "esc": 191,
    "lost": 71,
-   "lostNoH": 21,
-   "lostNoC": 18,
-   "a80NoH": 781,
-   "a80NoC": 613
+   "lostNoH": 19,
+   "lostNoC": 14,
+   "a80NoH": 691,
+   "a80NoC": 495
   },
   "2040": {
    "a80": 2729,
@@ -143,10 +143,10 @@
    "tsuin": 474,
    "esc": 181,
    "lost": 79,
-   "lostNoH": 24,
-   "lostNoC": 21,
-   "a80NoH": 762,
-   "a80NoC": 606
+   "lostNoH": 21,
+   "lostNoC": 17,
+   "a80NoH": 674,
+   "a80NoC": 484
   }
  },
  "片品村": {
@@ -159,8 +159,8 @@
    "lost": 0,
    "lostNoH": 0,
    "lostNoC": 0,
-   "a80NoH": 234,
-   "a80NoC": 234
+   "a80NoH": 151,
+   "a80NoC": 151
   },
   "2030": {
    "a80": 609,
@@ -169,10 +169,10 @@
    "tsuin": 129,
    "esc": 45,
    "lost": 12,
-   "lostNoH": 5,
-   "lostNoC": 5,
-   "a80NoH": 251,
-   "a80NoC": 251
+   "lostNoH": 4,
+   "lostNoC": 4,
+   "a80NoH": 182,
+   "a80NoC": 182
   },
   "2035": {
    "a80": 669,
@@ -183,8 +183,8 @@
    "lost": 21,
    "lostNoH": 8,
    "lostNoC": 8,
-   "a80NoH": 271,
-   "a80NoC": 271
+   "a80NoH": 214,
+   "a80NoC": 214
   },
   "2040": {
    "a80": 672,
@@ -193,10 +193,10 @@
    "tsuin": 116,
    "esc": 44,
    "lost": 24,
-   "lostNoH": 10,
-   "lostNoC": 10,
-   "a80NoH": 282,
-   "a80NoC": 282
+   "lostNoH": 9,
+   "lostNoC": 9,
+   "a80NoH": 226,
+   "a80NoC": 226
   }
  },
  "川場村": {
@@ -209,8 +209,8 @@
    "lost": 0,
    "lostNoH": 0,
    "lostNoC": 0,
-   "a80NoH": 36,
-   "a80NoC": 36
+   "a80NoH": 12,
+   "a80NoC": 12
   },
   "2030": {
    "a80": 464,
@@ -219,10 +219,10 @@
    "tsuin": 85,
    "esc": 32,
    "lost": 10,
-   "lostNoH": 1,
-   "lostNoC": 1,
-   "a80NoH": 46,
-   "a80NoC": 46
+   "lostNoH": 0,
+   "lostNoC": 0,
+   "a80NoH": 15,
+   "a80NoC": 15
   },
   "2035": {
    "a80": 577,
@@ -231,10 +231,10 @@
    "tsuin": 89,
    "esc": 36,
    "lost": 15,
-   "lostNoH": 2,
-   "lostNoC": 2,
-   "a80NoH": 55,
-   "a80NoC": 55
+   "lostNoH": 1,
+   "lostNoC": 1,
+   "a80NoH": 16,
+   "a80NoC": 16
   },
   "2040": {
    "a80": 617,
@@ -243,10 +243,10 @@
    "tsuin": 90,
    "esc": 37,
    "lost": 19,
-   "lostNoH": 2,
-   "lostNoC": 2,
-   "a80NoH": 65,
-   "a80NoC": 65
+   "lostNoH": 1,
+   "lostNoC": 1,
+   "a80NoH": 25,
+   "a80NoC": 25
   }
  },
  "昭和村": {
